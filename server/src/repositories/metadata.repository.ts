@@ -217,7 +217,7 @@ export class MetadataRepository {
 
   /** run exiftool with raw arguments (e.g. `-MPF:all=`) on the file in place; throws on error */
   async writeArgs(path: string, writeArgs: string[]): Promise<void> {
-    await this.exiftool.write(path, {}, { writeArgs: ['-P', ...writeArgs] });
+    await this.exiftool.write(path, {}, { writeArgs: ['-overwrite_original', '-P', ...writeArgs] });
   }
 
   async writeTags(path: string, tags: Partial<Tags>): Promise<void> {
