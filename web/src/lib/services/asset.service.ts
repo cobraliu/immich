@@ -63,7 +63,6 @@ import {
   mdiHeartOutline,
   mdiHistory,
   mdiImageRefreshOutline,
-  mdiMotionPauseOutline,
   mdiImageRemoveOutline,
   mdiImageSearch,
   mdiInformationOutline,
