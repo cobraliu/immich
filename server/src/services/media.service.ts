@@ -702,7 +702,11 @@ export class MediaService extends BaseService {
     const isLargerThanTargetBitrate = maxBitrate > 0 && stream.bitrate > maxBitrate;
 
     const isTargetVideoCodec = ffmpegConfig.acceptedVideoCodecs.includes(stream.codecName as VideoCodec);
-    const isRequired = !isTargetVideoCodec || !stream.pixelFormat.endsWith('420p');
+    // 10-bit 4:2:0 HEVC/AV1/VP9 (iPhone HDR, most modern phones) plays natively in current browsers and the apps;
+    // only 10-bit H.264 (and non-4:2:0) still needs a transcode
+    const isSupportedPixelFormat =
+      stream.pixelFormat.endsWith('420p') || (stream.codecName !== 'h264' && stream.pixelFormat === 'yuv420p10le');
+    const isRequired = !isTargetVideoCodec || !isSupportedPixelFormat;
 
     switch (ffmpegConfig.transcode) {
       case TranscodePolicy.Disabled: {
