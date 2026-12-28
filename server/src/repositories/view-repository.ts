@@ -1,10 +1,21 @@
-import type { Kysely } from 'kysely';
+import type { ExpressionBuilder, Kysely } from 'kysely';
 import { trim } from 'lodash-es';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid, withExif } from 'src/utils/database.js';
+
+// Folder view also lists assets of partners who share their library with the user (stock Immich: own assets only).
+const withPartnerOwners = (eb: ExpressionBuilder<DB, 'asset'>, userId: string) =>
+  eb.or([
+    eb('asset.ownerId', '=', asUuid(userId)),
+    eb(
+      'asset.ownerId',
+      'in',
+      eb.selectFrom('partner').select('partner.sharedById').where('partner.sharedWithId', '=', asUuid(userId)),
+    ),
+  ]);
 
 const escapeLikePattern = (value: string) => value.replaceAll(/[\\%_]/g, String.raw`\$&`);
 
@@ -17,7 +28,7 @@ export class ViewRepository {
       .selectFrom('asset')
       .select((eb) => eb.fn<string>('substring', ['asset.originalPath', eb.val('^(.*/)[^/]*$')]).as('directoryPath'))
       .distinct()
-      .where('ownerId', '=', asUuid(userId))
+      .where((eb) => withPartnerOwners(eb, userId))
       .where('visibility', '=', AssetVisibility.Timeline)
       .where('deletedAt', 'is', null)
       .where('fileCreatedAt', 'is not', null)
@@ -38,7 +49,7 @@ export class ViewRepository {
       .selectFrom('asset')
       .selectAll('asset')
       .$call(withExif)
-      .where('ownerId', '=', asUuid(userId))
+      .where((eb) => withPartnerOwners(eb, userId))
       .where('visibility', '=', AssetVisibility.Timeline)
       .where('deletedAt', 'is', null)
       .where('fileCreatedAt', 'is not', null)
