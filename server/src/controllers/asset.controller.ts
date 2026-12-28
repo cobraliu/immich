@@ -17,6 +17,7 @@ import {
   AssetStatsResponseDto,
   UpdateAssetDto,
 } from 'src/dtos/asset.dto.js';
+import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetEditsCreateDto, AssetEditsResponseDto } from 'src/dtos/editing.dto.js';
 import { AssetOcrResponseDto } from 'src/dtos/ocr.dto.js';
@@ -51,6 +52,20 @@ export class AssetController {
   })
   runAssetJobs(@Auth() auth: AuthDto, @Body() dto: AssetJobsDto): Promise<void> {
     return this.service.run(auth, dto);
+  }
+
+  @Post('convert-plain')
+  @Authenticated({ permission: Permission.AssetUpdate })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Convert to plain photos',
+    description:
+      'Queues a background job per asset that removes the embedded motion video / HDR gain map from JPEGs ' +
+      '(the primary image is kept byte for byte, the original is backed up) and unlinks + trashes paired live photo videos.',
+    history: new HistoryBuilder().added('v4'),
+  })
+  convertToPlain(@Auth() auth: AuthDto, @Body() dto: BulkIdsDto): Promise<void> {
+    return this.service.convertToPlain(auth, dto);
   }
 
   @Patch()

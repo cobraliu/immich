@@ -1,5 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { isUndefined, omitBy } from 'lodash-es';
+import { execFile } from 'node:child_process';
+import { appendFile, copyFile, mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 import { DateTime, Duration } from 'luxon';
 import { ASSET_VISIBILITY_DEPENDENT_PATHS } from 'src/constants.js';
 import type { AssetFile } from 'src/database.js';
@@ -20,6 +24,7 @@ import {
   UpdateAssetDto,
   mapStats,
 } from 'src/dtos/asset.dto.js';
+import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import {
   AssetEditAction,
@@ -51,6 +56,8 @@ import {
   onBeforeUnlink,
 } from 'src/utils/asset.util.js';
 import { updateLockedColumns } from 'src/utils/database.js';
+import { PLAIN_PHOTO_EXIFTOOL_ARGS, getPlainJpeg } from 'src/utils/plain-photo.js';
+import { StorageCore } from 'src/cores/storage.core.js';
 import { extractTimeZone } from 'src/utils/date.js';
 import { batched, findOrFail } from 'src/utils/misc.js';
 import { transformOcrBoundingBox } from 'src/utils/transform.js';
@@ -408,6 +415,124 @@ export class AssetService extends BaseService {
     await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: files.filter(Boolean) } });
 
     return JobStatus.Success;
+  }
+
+  async convertToPlain(auth: AuthDto, dto: BulkIdsDto): Promise<void> {
+    await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: dto.ids });
+    await this.jobRepository.queueAll(dto.ids.map((id) => ({ name: JobName.AssetConvertPlain, data: { id } })));
+  }
+
+  /**
+   * Convert a motion / HDR photo into a plain photo:
+   *  - JPEG with secondary images (motion photo video, Ultra HDR gain map, MPF): keep the primary image bytes,
+   *    drop the rest and strip the XMP/MPF groups describing it. The original file is copied to
+   *    IMMICH_PLAIN_PHOTO_BACKUP_DIR first.
+   *  - paired live photo / extracted motion video: unlinked and moved to the trash (restorable).
+   * IMMICH_PLAIN_PHOTO_WRITE_MAP="/photos=/photos-rw,..." maps read-only library mounts to writable ones.
+   */
+  @OnJob({ name: JobName.AssetConvertPlain, queue: QueueName.BackgroundTask })
+  async handleConvertPlain({ id }: JobOf<JobName.AssetConvertPlain>): Promise<JobStatus> {
+    const asset = await this.assetRepository.getById(id, { exifInfo: true });
+    if (!asset || asset.type !== AssetType.Image || asset.isOffline || asset.deletedAt) {
+      return JobStatus.Skipped;
+    }
+
+    const result: Record<string, unknown> = { id, ownerId: asset.ownerId, path: asset.originalPath };
+    const backupRoot = 
+      process.env.IMMICH_PLAIN_PHOTO_BACKUP_DIR || join(StorageCore.getMediaLocation(), 'plain-photo-backup');
+    let fileChanged = false;
+
+    try {
+      const writePath = this.getWritablePath(asset.originalPath);
+      const original = await readFile(writePath);
+      const plain = getPlainJpeg(original);
+      if (plain) {
+        const temporary = `${writePath}.plain-tmp`;
+        try {
+          await writeFile(temporary, plain);
+          await this.metadataRepository.writeArgs(temporary, PLAIN_PHOTO_EXIFTOOL_ARGS);
+          await this.verifyPlainPhoto(writePath, temporary);
+
+          const day = new Date().toISOString().slice(0, 10);
+          const backup = join(backupRoot, day, asset.originalPath.replace(/^\/+/, ''));
+          await mkdir(dirname(backup), { recursive: true });
+          await copyFile(writePath, backup);
+          const stats = await stat(writePath);
+          await utimes(backup, stats.atime, stats.mtime);
+          await utimes(temporary, stats.atime, stats.mtime);
+          await rename(temporary, writePath);
+
+          const after = (await stat(writePath)).size;
+          fileChanged = true;
+          Object.assign(result, { before: original.length, after, backup });
+          if (!asset.libraryId) {
+            await this.userRepository.updateUsage(asset.ownerId, after - original.length);
+          }
+        } finally {
+          await rm(temporary, { force: true });
+        }
+      }
+
+      if (asset.livePhotoVideoId) {
+        const motion = await this.assetRepository.getById(asset.livePhotoVideoId);
+        // an extracted (Android) motion part comes back on the next metadata refresh unless it was removed from the file
+        const isExtracted = !!motion && StorageCore.isAndroidMotionPath(motion.originalPath);
+        if (motion && (!isExtracted || fileChanged)) {
+          await this.assetRepository.update({ id: asset.id, livePhotoVideoId: null });
+          await this.assetRepository.update({ id: motion.id, visibility: AssetVisibility.Timeline });
+          await this.assetRepository.updateAll([motion.id], { deletedAt: new Date(), status: AssetStatus.Trashed });
+          await this.eventRepository.emit('AssetTrashAll', { assetIds: [motion.id], userId: asset.ownerId });
+          result.videoTrashed = motion.id;
+        } else if (motion) {
+          result.note = 'motion video kept: it is embedded in a file format that cannot be cut (e.g. HEIC)';
+        }
+      }
+
+      if (fileChanged) {
+        await this.jobRepository.queueAll([
+          { name: JobName.AssetExtractMetadata, data: { id } },
+          { name: JobName.AssetGenerateThumbnails, data: { id } },
+        ]);
+      }
+
+      if (fileChanged || result.videoTrashed) {
+        this.resourceRepository.send({
+          userIds: [asset.ownerId],
+          changed: [Resource.asset({ id }), Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
+        });
+      }
+      this.logger.log(`Converted to plain photo: ${JSON.stringify(result)}`);
+      return JobStatus.Success;
+    } catch (error) {
+      result.error = `${error}`;
+      this.logger.error(`Convert to plain photo failed: ${JSON.stringify(result)}`);
+      return JobStatus.Failed;
+    } finally {
+      await mkdir(backupRoot, { recursive: true })
+        .then(() => appendFile(join(backupRoot, 'convert.log'), JSON.stringify({ t: new Date().toISOString(), ...result }) + '\n'))
+        .catch(() => {});
+    }
+  }
+
+  private getWritablePath(originalPath: string) {
+    for (const pair of (process.env.IMMICH_PLAIN_PHOTO_WRITE_MAP || '').split(',')) {
+      const [from, to] = pair.split('=').map((value) => value?.trim().replace(/\/+$/, ''));
+      if (from && to && originalPath.startsWith(`${from}/`)) {
+        return to + originalPath.slice(from.length);
+      }
+    }
+    return originalPath;
+  }
+
+  private async verifyPlainPhoto(originalPath: string, plainPath: string) {
+    const [before, after] = await Promise.all([
+      this.metadataRepository.readTags(originalPath),
+      this.metadataRepository.readTags(plainPath),
+    ]);
+    if (before.ImageWidth !== after.ImageWidth || before.ImageHeight !== after.ImageHeight || !after.ImageWidth) {
+      throw new Error(`image size changed: ${before.ImageWidth}x${before.ImageHeight} -> ${after.ImageWidth}x${after.ImageHeight}`);
+    }
+    await promisify(execFile)('ffmpeg', ['-v', 'error', '-xerror', '-i', plainPath, '-f', 'null', '-']);
   }
 
   async deleteAll(auth: AuthDto, dto: AssetBulkDeleteDto): Promise<void> {

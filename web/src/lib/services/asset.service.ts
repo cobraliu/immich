@@ -63,6 +63,7 @@ import {
   mdiHeartOutline,
   mdiHistory,
   mdiImageRefreshOutline,
+  mdiMotionPauseOutline,
   mdiImageRemoveOutline,
   mdiImageSearch,
   mdiInformationOutline,
@@ -235,6 +236,17 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     $if: () => ownedAssets.every((asset) => asset.isVideo),
   };
 
+  const ConvertToPlain: ActionItem = {
+    title: $t('convert_to_plain_photo'),
+    icon: mdiMotionPauseOutline,
+    $if: () => ownedAssets.some((asset) => !asset.isVideo),
+    onAction: async () => {
+      if (await handleConvertToPlain(ownedAssets.filter((asset) => !asset.isVideo).map(({ id }) => id))) {
+        assetMultiSelectManager.clear();
+      }
+    },
+  };
+
   return {
     AddToAlbum,
     Archive,
@@ -251,6 +263,7 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     RefreshMetadataJob,
     RegenerateThumbnailJob,
     TranscodeVideoJob,
+    ConvertToPlain,
   };
 };
 
@@ -528,6 +541,13 @@ export const getAssetActions = (
     $if: () => asset.type === AssetTypeEnum.Video,
   };
 
+  const ConvertToPlain: ActionItem = {
+    title: $t('convert_to_plain_photo'),
+    icon: mdiMotionPauseOutline,
+    $if: () => isOwner && !asset.isTrashed && asset.type === AssetTypeEnum.Image,
+    onAction: () => handleConvertToPlain([asset.id]),
+  };
+
   return {
     Share,
     Download,
@@ -563,7 +583,43 @@ export const getAssetActions = (
     RefreshMetadataJob,
     RegenerateThumbnailJob,
     TranscodeVideoJob,
+    ConvertToPlain,
   };
+};
+
+/** queue "convert to plain photo" (drop motion video / HDR gain map) for the given images, after confirmation */
+export const handleConvertToPlain = async (assetIds: string[]) => {
+  const $t = await getFormatter();
+  const count = assetIds.length;
+  if (count === 0) {
+    return false;
+  }
+
+  const isConfirmed = await modalManager.showDialog({
+    title: $t('convert_to_plain_photo'),
+    prompt: $t('convert_to_plain_photo_confirmation', { values: { count } }),
+    confirmText: $t('confirm'),
+    icon: mdiMotionPauseOutline,
+  });
+  if (!isConfirmed) {
+    return false;
+  }
+
+  try {
+    const response = await fetch('/api/assets/convert-plain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: assetIds }),
+    });
+    if (!response.ok) {
+      throw new Error(`${response.status} ${await response.text()}`);
+    }
+    toastManager.primary($t('convert_to_plain_photo_queued', { values: { count } }));
+    return true;
+  } catch (error) {
+    handleError(error, $t('errors.unable_to_save_settings'));
+    return false;
+  }
 };
 
 export const handleDownloadAsset = async (asset: AssetResponseDto, { edited }: { edited: boolean }) => {

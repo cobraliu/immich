@@ -215,6 +215,11 @@ export class MetadataRepository {
     return this.exiftool.extractBinaryTagToBuffer(tagName, path);
   }
 
+  /** run exiftool with raw arguments (e.g. `-MPF:all=`) on the file in place; throws on error */
+  async writeArgs(path: string, writeArgs: string[]): Promise<void> {
+    await this.exiftool.write(path, {}, { writeArgs: ['-P', ...writeArgs] });
+  }
+
   async writeTags(path: string, tags: Partial<Tags>): Promise<void> {
     // If exiftool assigns a field with ^= instead of =, empty values will be written too.
     // Since exiftool-vendored doesn't support an option for this, we append the ^ to the name of the tag instead.

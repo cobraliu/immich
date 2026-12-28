@@ -733,6 +733,8 @@ export class AssetRepository {
       .$call((qb) => (libraryId ? qb.where('libraryId', '=', asUuid(libraryId)) : qb.where('libraryId', 'is', null)))
       .where('type', '=', type)
       .where('asset_exif.livePhotoCID', '=', livePhotoCID)
+      // a trashed motion part (e.g. removed by "convert to plain photo") must not be re-linked
+      .where('asset.deletedAt', 'is', null)
       .limit(1)
       .executeTakeFirst();
   }

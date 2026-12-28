@@ -917,6 +917,7 @@ export const QueueJobStatusSchema = z.enum(QueueJobStatus).describe('Queue job s
 
 export enum JobName {
   AssetDelete = 'AssetDelete',
+  AssetConvertPlain = 'AssetConvertPlain',
   AssetDeleteCheck = 'AssetDeleteCheck',
   AssetDetectFacesQueueAll = 'AssetDetectFacesQueueAll',
   AssetDetectFaces = 'AssetDetectFaces',

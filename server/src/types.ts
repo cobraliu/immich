@@ -384,6 +384,7 @@ export type JobItem =
   // Asset Deletion
   | { name: JobName.PersonCleanup; data?: IBaseJob }
   | { name: JobName.AssetDelete; data: IAssetDeleteJob }
+  | { name: JobName.AssetConvertPlain; data: IEntityJob }
   | { name: JobName.AssetDeleteCheck; data?: IBaseJob }
   | { name: JobName.AssetUploadCleanup; data: IEntityJob }
   | { name: JobName.AssetUploadCleanupQueueAll; data?: IBaseJob }

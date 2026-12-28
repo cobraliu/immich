@@ -432,6 +432,7 @@
 
           <ActionMenuItem action={Actions.Tag} />
           <ActionMenuItem action={Actions.RemoveFromAlbum} />
+          <ActionMenuItem action={Actions.ConvertToPlain} />
           {#if assetMultiSelectManager.isAllUserOwned}
             <DeleteAssetsAction menuItem onAssetDelete={handleRemoveAssets} onUndoDelete={handleUndoRemoveAssets} />
           {/if}
