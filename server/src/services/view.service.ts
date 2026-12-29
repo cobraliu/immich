@@ -9,8 +9,8 @@ export class ViewService extends BaseService {
     return this.viewRepository.getUniqueOriginalPaths(auth.user.id);
   }
 
-  async getAssetsByOriginalPath(auth: AuthDto, path: string): Promise<AssetResponseDto[]> {
-    const assets = await this.viewRepository.getAssetsByOriginalPath(auth.user.id, path);
+  async getAssetsByOriginalPath(auth: AuthDto, path: string, recursive = false): Promise<AssetResponseDto[]> {
+    const assets = await this.viewRepository.getAssetsByOriginalPath(auth.user.id, path, recursive);
     return assets.map((asset) => mapAsset(asset, { auth }));
   }
 }

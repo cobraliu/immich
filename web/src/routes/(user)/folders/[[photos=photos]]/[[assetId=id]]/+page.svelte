@@ -23,10 +23,10 @@
   import { isAssetViewerRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { joinPaths } from '#lib/utils/tree-utils.ts';
-  import { ActionButton, CommandPaletteDefaultProvider, IconButton, Text } from '@immich/ui';
+  import { ActionButton, CommandPaletteDefaultProvider, IconButton, Switch, Text } from '@immich/ui';
   import { mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { afterNavigate, beforeNavigate, refreshAll } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
   import type { PageData } from './$types';
 
   interface Props {
@@ -42,7 +42,11 @@
   let folderScrollContainer: HTMLElement | undefined = $state();
   let savedScrollTop = 0;
 
-  const getLinkForPath = (path: string) => Route.folders({ path });
+  // keep the flat (include subfolders) mode while navigating between folders
+  const getLinkForPath = (path: string) => Route.folders({ path, flat: data.flat ? '1' : undefined });
+
+  const setFlat = (flat: boolean) =>
+    goto(Route.folders({ path: data.tree.path || undefined, flat: flat ? '1' : undefined }), { keepFocus: true });
 
   const getChildLink = (folderName: string) => getLinkForPath(joinPaths(data.tree.path, folderName));
 
@@ -110,7 +114,16 @@
     onAssetsUpdate={triggerAssetUpdate}
   />
 
-  <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath} />
+  <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath}>
+    {#snippet trailing()}
+      {#if data.tree.path}
+        <label class="flex items-center gap-2 text-sm whitespace-nowrap" title={$t('folder_include_subfolders_description')}>
+          <span>{$t('folder_include_subfolders')}{data.flat && data.pathAssets ? ` (${data.pathAssets.length})` : ''}</span>
+          <Switch bind:checked={() => data.flat, (checked) => void setFlat(checked)} />
+        </label>
+      {/if}
+    {/snippet}
+  </TreeBreadcrumbs>
 
   <section class="mt-2 h-[calc(100%-(--spacing(25)))] immich-scrollbar overflow-auto" bind:this={folderScrollContainer}>
     <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} href={getChildLink} />

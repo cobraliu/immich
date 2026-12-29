@@ -41,7 +41,7 @@ export class ViewRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
-  async getAssetsByOriginalPath(userId: string, partialPath: string) {
+  async getAssetsByOriginalPath(userId: string, partialPath: string, recursive = false) {
     const directory = trim(partialPath, '/');
     const prefix = escapeLikePattern(directory ? `/${directory}/` : '/');
 
@@ -56,11 +56,16 @@ export class ViewRepository {
       .where('fileModifiedAt', 'is not', null)
       .where('localDateTime', 'is not', null)
       .where('originalPath', 'like', `${prefix}%`)
-      .where('originalPath', 'not like', `${prefix}%/%`)
-      .orderBy(
-        (eb) => eb.fn('regexp_replace', ['asset.originalPath', eb.val('.*/(.+)'), eb.val(String.raw`\1`)]),
-        'asc',
+      // recursive: include assets of all subfolders (flat view), ordered by full path so subfolders stay grouped
+      .$if(!recursive, (qb) =>
+        qb
+          .where('originalPath', 'not like', `${prefix}%/%`)
+          .orderBy(
+            (eb) => eb.fn('regexp_replace', ['asset.originalPath', eb.val('.*/(.+)'), eb.val(String.raw`\1`)]),
+            'asc',
+          ),
       )
+      .$if(recursive, (qb) => qb.orderBy('asset.originalPath', 'asc'))
       .execute();
   }
 }

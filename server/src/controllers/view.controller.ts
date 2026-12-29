@@ -30,7 +30,11 @@ export class ViewController {
     description: 'Retrieve assets that are children of a specific folder.',
     history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
   })
-  getAssetsByOriginalPath(@Auth() auth: AuthDto, @Query('path') path: string): Promise<AssetResponseDto[]> {
-    return this.service.getAssetsByOriginalPath(auth, path);
+  getAssetsByOriginalPath(
+    @Auth() auth: AuthDto,
+    @Query('path') path: string,
+    @Query('recursive') recursive?: string,
+  ): Promise<AssetResponseDto[]> {
+    return this.service.getAssetsByOriginalPath(auth, path, recursive === 'true');
   }
 }
