@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { sql, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { TransactionHandle, columns } from 'src/database.js';
+import { TransactionHandle, columns, syncExifFileSize } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MemoryType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
@@ -275,6 +275,7 @@ class AlbumAssetExifSync extends BaseSync {
     return this.backfillQuery('album_asset', options)
       .innerJoin('asset_exif', 'asset_exif.assetId', 'album_asset.assetId')
       .select(columns.syncAssetExif)
+      .select(syncExifFileSize)
       .select('album_asset.updateId')
       .where('album_asset.albumId', '=', albumId)
       .stream();
@@ -286,6 +287,7 @@ class AlbumAssetExifSync extends BaseSync {
     return this.upsertQuery('asset_exif', options)
       .innerJoin('album_asset', 'album_asset.assetId', 'asset_exif.assetId')
       .select(columns.syncAssetExif)
+      .select(syncExifFileSize)
       .select('asset_exif.updateId')
       .where('album_asset.updateId', '<=', albumToAssetAck.updateId) // Ensure we only send exif updates for assets that the client already knows about
       .innerJoin('album_user', 'album_user.albumId', 'album_asset.albumId')
@@ -300,6 +302,7 @@ class AlbumAssetExifSync extends BaseSync {
       .select('album_asset.updateId')
       .innerJoin('asset_exif', 'asset_exif.assetId', 'album_asset.assetId')
       .select(columns.syncAssetExif)
+      .select(syncExifFileSize)
       .innerJoin('album', 'album.id', 'album_asset.albumId')
       .leftJoin('album_user', 'album_user.albumId', 'album_asset.albumId')
       .where('album_user.userId', '=', userId)
@@ -526,6 +529,7 @@ class AssetExifSync extends BaseSync {
   getUpserts(options: SyncQueryOptions) {
     return this.upsertQuery('asset_exif', options)
       .select(columns.syncAssetExif)
+      .select(syncExifFileSize)
       .select('asset_exif.updateId')
       .where('assetId', 'in', (eb) => eb.selectFrom('asset').select('id').where('ownerId', '=', options.userId))
       .stream();
@@ -706,6 +710,7 @@ class PartnerAssetExifsSync extends BaseSync {
   getBackfill(options: SyncBackfillOptions, partnerId: string) {
     return this.backfillQuery('asset_exif', options)
       .select(columns.syncAssetExif)
+      .select(syncExifFileSize)
       .select('asset_exif.updateId')
       .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
       .where('asset.ownerId', '=', partnerId)
@@ -716,6 +721,7 @@ class PartnerAssetExifsSync extends BaseSync {
   getUpserts(options: SyncQueryOptions) {
     return this.upsertQuery('asset_exif', options)
       .select(columns.syncAssetExif)
+      .select(syncExifFileSize)
       .select('asset_exif.updateId')
       .where('assetId', 'in', (eb) =>
         eb

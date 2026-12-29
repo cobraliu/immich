@@ -1,4 +1,4 @@
-import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject } from 'kysely';
+import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject, sql } from 'kysely';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import {
@@ -544,7 +544,6 @@ export const columns = {
     'asset_exif.description',
     'asset_exif.exifImageWidth',
     'asset_exif.exifImageHeight',
-    'asset_exif.fileSizeInByte',
     'asset_exif.orientation',
     'asset_exif.dateTimeOriginal',
     'asset_exif.modifyDate',
@@ -631,3 +630,13 @@ export const lockableProperties = [
   'timeZone',
   'tags',
 ] as const;
+
+/**
+ * File size sent to mobile clients in the exif sync stream. pcwsl fork: videos re-encoded on the
+ * server keep their original checksum, and `vcomp_original_size` (maintained by the compression
+ * tool, outside Immich's schema) records the size of the original file, so the app's "free up space"
+ * shows how much the phone really frees. Server-side usage/search keep using the real size.
+ */
+export const syncExifFileSize = sql<number | null>`coalesce((select o."size" from "vcomp_original_size" o where o."assetId" = "asset_exif"."assetId"), "asset_exif"."fileSizeInByte")`.as(
+  'fileSizeInByte',
+);
