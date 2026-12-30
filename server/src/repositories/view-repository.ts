@@ -2,7 +2,7 @@ import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import { trim } from 'lodash-es';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { AssetVisibility } from 'src/enum.js';
+import { AssetFileType, AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { asUuid, withExif } from 'src/utils/database.js';
 
@@ -76,7 +76,7 @@ export class ViewRepository {
       .selectFrom('asset_file')
       .select('path')
       .where('assetId', '=', asUuid(assetId))
-      .where('type', '=', 'sidecar')
+      .where('type', '=', AssetFileType.Sidecar)
       .executeTakeFirst();
     return row?.path ?? null;
   }
