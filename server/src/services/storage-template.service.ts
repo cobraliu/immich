@@ -252,6 +252,11 @@ export class StorageTemplateService extends BaseService {
       return;
     }
 
+    // files the user moved into a folder in the folder view stay where they were put
+    if (await this.viewRepository.isMovedByUser(asset.id, asset.originalPath)) {
+      return;
+    }
+
     return this.databaseRepository.withLock(DatabaseLock.StorageTemplateMigration, async () => {
       const { id, originalPath, checksum, fileSizeInByte } = asset;
       const oldPath = originalPath;

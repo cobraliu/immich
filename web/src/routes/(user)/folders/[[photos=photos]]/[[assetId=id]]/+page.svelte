@@ -21,6 +21,7 @@
     FOLDER_MONTH_GROUP_KEY,
     getFolderStatsQuery,
     getFolderTreeQuery,
+    getUniqueOriginalPathsQuery,
     sumFolderStats,
     toMonthPath,
   } from '#lib/queries/view.query.ts';
@@ -29,8 +30,9 @@
   import { isAssetViewerRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { joinPaths } from '#lib/utils/tree-utils.ts';
-  import { ActionButton, CommandPaletteDefaultProvider, IconButton, Switch, Text } from '@immich/ui';
-  import { mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
+  import { ActionButton, CommandPaletteDefaultProvider, IconButton, Switch, Text, modalManager } from '@immich/ui';
+  import { mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderMove, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
+  import FolderMoveModal from '#lib/modals/FolderMoveModal.svelte';
   import { t } from 'svelte-i18n';
   import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
   import type { PageData } from './$types';
@@ -111,6 +113,17 @@
 
   const handleSetVisibility = () => {
     void triggerAssetUpdate();
+  };
+
+  const handleMoveToFolder = async () => {
+    const assetIds = assetMultiSelectManager.assets.map((asset) => asset.id);
+    const folders = await queryClient.fetchQuery(getUniqueOriginalPathsQuery());
+    const moved = await modalManager.show(FolderMoveModal, { assetIds, folders });
+    if (moved) {
+      await queryClient.invalidateQueries({ queryKey: QueryKeys.folderPaths() });
+      await queryClient.invalidateQueries({ queryKey: QueryKeys.folderAssets({}) });
+      await triggerAssetUpdate();
+    }
   };
 
   const handleSelectAllAssets = () => {
@@ -207,6 +220,15 @@
         aria-label={$t('select_all')}
         icon={mdiSelectAll}
         onclick={handleSelectAllAssets}
+      />
+      <IconButton
+        shape="round"
+        color="secondary"
+        variant="ghost"
+        aria-label={$t('folder_move_submit')}
+        title={$t('folder_move_submit')}
+        icon={mdiFolderMove}
+        onclick={() => void handleMoveToFolder()}
       />
       <ActionButton action={Actions.AddToAlbum} />
       <ActionButton action={Actions.Favorite} />

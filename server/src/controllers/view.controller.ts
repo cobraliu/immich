@@ -1,11 +1,22 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
+import z from 'zod';
 import { ApiTags } from '@nestjs/swagger';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
-import { ViewService } from 'src/services/view.service.js';
+import { FolderMoveResult, ViewService } from 'src/services/view.service.js';
+
+class FolderMoveDto extends createZodDto(
+  z
+    .object({
+      assetIds: z.array(z.uuidv4()).min(1).max(5000).describe('Asset IDs'),
+      destination: z.string().min(1).describe('Destination folder (absolute path as shown in the folder view)'),
+    })
+    .meta({ id: 'FolderMoveDto' }),
+) {}
 
 @ApiTags(ApiTag.Views)
 @Controller('view')
@@ -32,6 +43,17 @@ export class ViewController {
   })
   getFolderStats(@Auth() auth: AuthDto): Promise<{ path: string; images: number; videos: number }[]> {
     return this.service.getFolderStats(auth);
+  }
+
+  @Post('folder/move')
+  @Authenticated({ permission: Permission.AssetUpdate })
+  @Endpoint({
+    summary: 'Move assets to a folder',
+    description: 'Rename the original files of your own assets into another folder (upload folder or external library).',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  moveToFolder(@Auth() auth: AuthDto, @Body() dto: FolderMoveDto): Promise<FolderMoveResult> {
+    return this.service.moveToFolder(auth, dto.assetIds, dto.destination);
   }
 
   @Get('folder')

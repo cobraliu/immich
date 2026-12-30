@@ -57,6 +57,7 @@ import {
 } from 'src/utils/asset.util.js';
 import { updateLockedColumns } from 'src/utils/database.js';
 import { PLAIN_PHOTO_EXIFTOOL_ARGS, getPlainJpeg } from 'src/utils/plain-photo.js';
+import { getWritablePath } from 'src/utils/writable-path.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { extractTimeZone } from 'src/utils/date.js';
 import { batched, findOrFail } from 'src/utils/misc.js';
@@ -443,7 +444,7 @@ export class AssetService extends BaseService {
     let fileChanged = false;
 
     try {
-      const writePath = this.getWritablePath(asset.originalPath);
+      const writePath = getWritablePath(asset.originalPath);
       const original = await readFile(writePath);
       const plain = getPlainJpeg(original);
       if (plain) {
@@ -512,16 +513,6 @@ export class AssetService extends BaseService {
         .then(() => appendFile(join(backupRoot, 'convert.log'), JSON.stringify({ t: new Date().toISOString(), ...result }) + '\n'))
         .catch(() => {});
     }
-  }
-
-  private getWritablePath(originalPath: string) {
-    for (const pair of (process.env.IMMICH_PLAIN_PHOTO_WRITE_MAP || '').split(',')) {
-      const [from, to] = pair.split('=').map((value) => value?.trim().replace(/\/+$/, ''));
-      if (from && to && originalPath.startsWith(`${from}/`)) {
-        return to + originalPath.slice(from.length);
-      }
-    }
-    return originalPath;
   }
 
   private async verifyPlainPhoto(originalPath: string, plainPath: string) {
