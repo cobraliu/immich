@@ -12,6 +12,10 @@ export class ViewService extends BaseService {
     return this.viewRepository.getUniqueOriginalPaths(auth.user.id);
   }
 
+  getFolderStats(auth: AuthDto): Promise<{ path: string; images: number; videos: number }[]> {
+    return this.viewRepository.getFolderStats(auth.user.id);
+  }
+
   async getAssetsByOriginalPath(auth: AuthDto, path: string, recursive = false): Promise<AssetResponseDto[]> {
     const limit = recursive ? FOLDER_FLAT_MAX_ASSETS + 1 : undefined;
     const assets = await this.viewRepository.getAssetsByOriginalPath(auth.user.id, path, recursive, limit);

@@ -1194,6 +1194,8 @@
   "folder_include_subfolders": "包含子文件夹",
   "folder_include_subfolders_description": "把所有子文件夹里的照片和视频平铺显示，方便批量选择",
   "folder_include_subfolders_too_many": "数量超过 2000 个，不能平铺，请进入子文件夹",
+  "folder_stats": "{images} 张图片 · {videos} 个视频",
+  "folder_stats_total": "含所有子文件夹：",
   "folder_not_found": "未找到文件夹",
   "folders": "文件夹",
   "folders_feature_description": "在文件系统中，通过文件夹视图浏览照片和视频",

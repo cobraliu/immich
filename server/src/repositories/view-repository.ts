@@ -1,4 +1,4 @@
-import type { ExpressionBuilder, Kysely } from 'kysely';
+import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import { trim } from 'lodash-es';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
@@ -38,6 +38,27 @@ export class ViewRepository {
       .execute();
 
     return results.map((row) => row.directoryPath.replaceAll(/\/$/g, ''));
+  }
+
+  // per-directory image/video counts (direct children only); the web sums them up for each folder subtree
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getFolderStats(userId: string) {
+    const directory = sql<string>`regexp_replace("asset"."originalPath", '/[^/]*$', '')`;
+    return this.db
+      .selectFrom('asset')
+      .select([
+        directory.as('path'),
+        sql<number>`count(*) filter (where "asset"."type" = 'IMAGE')::int`.as('images'),
+        sql<number>`count(*) filter (where "asset"."type" = 'VIDEO')::int`.as('videos'),
+      ])
+      .where((eb) => withPartnerOwners(eb, userId))
+      .where('visibility', '=', AssetVisibility.Timeline)
+      .where('deletedAt', 'is', null)
+      .where('fileCreatedAt', 'is not', null)
+      .where('fileModifiedAt', 'is not', null)
+      .where('localDateTime', 'is not', null)
+      .groupBy(directory)
+      .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })

@@ -15,9 +15,9 @@
   import SkipLink from '#lib/elements/SkipLink.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, queryClient } from '#lib/queries/client.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
-  import { getFolderTreeQuery } from '#lib/queries/view.query.ts';
+  import { getFolderStatsQuery, getFolderTreeQuery, sumFolderStats } from '#lib/queries/view.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { isAssetViewerRoute } from '#lib/utils/navigation.ts';
@@ -37,6 +37,16 @@
 
   const query = createPreloadedQuery(getFolderTreeQuery);
   const root = $derived(query.data);
+
+  const statsQuery = createQuery(getFolderStatsQuery);
+  const formatStats = (path: string) => {
+    if (!statsQuery.data) {
+      return undefined;
+    }
+    const { images, videos } = sumFolderStats(statsQuery.data, path);
+    return $t('folder_stats', { values: { images: images.toLocaleString(), videos: videos.toLocaleString() } });
+  };
+  const currentStats = $derived(formatStats(data.tree.path));
 
   const viewport: Viewport = $state({ width: 0, height: 0 });
   let folderScrollContainer: HTMLElement | undefined = $state();
@@ -73,6 +83,7 @@
     if (data.tree.path) {
       await queryClient.invalidateQueries({ queryKey: QueryKeys.folderAssets({ path: data.tree.path }) });
     }
+    await queryClient.invalidateQueries({ queryKey: QueryKeys.folderStats() });
     await refreshAll();
   };
 
@@ -129,7 +140,17 @@
   </TreeBreadcrumbs>
 
   <section class="mt-2 h-[calc(100%-(--spacing(25)))] immich-scrollbar overflow-auto" bind:this={folderScrollContainer}>
-    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} href={getChildLink} />
+    {#if currentStats}
+      <p class="mb-2 ps-2 text-sm text-gray-600 dark:text-gray-300">
+        {$t('folder_stats_total')}{currentStats}
+      </p>
+    {/if}
+    <TreeItemThumbnails
+      items={data.tree.children}
+      icon={mdiFolder}
+      href={getChildLink}
+      caption={(item) => formatStats(item.path)}
+    />
 
     <!-- Assets -->
     {#if data.pathAssets && data.pathAssets.length > 0}

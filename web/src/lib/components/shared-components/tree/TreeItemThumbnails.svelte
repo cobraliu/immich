@@ -6,9 +6,11 @@
     items: TreeNode[];
     icon: string;
     href: (path: string) => string;
+    // optional caption under the folder name, e.g. recursive image/video counts
+    caption?: (item: TreeNode) => string | undefined;
   }
 
-  let { items, icon, href }: Props = $props();
+  let { items, icon, href, caption }: Props = $props();
 </script>
 
 {#if items.length > 0}
@@ -26,6 +28,9 @@
         <p class="w-full overflow-clip text-sm text-nowrap text-ellipsis whitespace-pre-wrap dark:text-gray-200">
           {item.value}
         </p>
+        {#if caption?.(item)}
+          <p class="-mt-1 w-full truncate text-xs text-gray-500 dark:text-gray-400">{caption(item)}</p>
+        {/if}
       </a>
     {/each}
   </div>

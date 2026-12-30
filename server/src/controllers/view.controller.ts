@@ -23,6 +23,17 @@ export class ViewController {
     return this.service.getUniqueOriginalPaths(auth);
   }
 
+  @Get('folder/stats')
+  @Authenticated({ permission: Permission.FolderRead })
+  @Endpoint({
+    summary: 'Retrieve folder statistics',
+    description: 'Image and video counts per folder (direct children only).',
+    history: new HistoryBuilder().added('v1').beta('v1'),
+  })
+  getFolderStats(@Auth() auth: AuthDto): Promise<{ path: string; images: number; videos: number }[]> {
+    return this.service.getFolderStats(auth);
+  }
+
   @Get('folder')
   @Authenticated({ permission: Permission.FolderRead })
   @Endpoint({
