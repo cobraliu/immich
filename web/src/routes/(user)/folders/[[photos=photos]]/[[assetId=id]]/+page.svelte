@@ -121,6 +121,9 @@
           <span>{$t('folder_include_subfolders')}{data.flat && data.pathAssets ? ` (${data.pathAssets.length})` : ''}</span>
           <Switch bind:checked={() => data.flat, (checked) => void setFlat(checked)} />
         </label>
+        {#if data.flatRefused}
+          <span class="text-sm text-danger whitespace-nowrap">{$t('folder_include_subfolders_too_many')}</span>
+        {/if}
       {/if}
     {/snippet}
   </TreeBreadcrumbs>

@@ -1217,6 +1217,7 @@
   "folder": "Folder",
   "folder_include_subfolders": "Include subfolders",
   "folder_include_subfolders_description": "Also show photos and videos from all subfolders, for bulk selection",
+  "folder_include_subfolders_too_many": "Too many items (over 2000), open a subfolder instead",
   "folder_not_found": "Folder not found",
   "folders": "Folders",
   "folders_feature_description": "Browsing the folder view for the photos and videos on the file system",

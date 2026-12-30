@@ -41,7 +41,7 @@ export class ViewRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
-  async getAssetsByOriginalPath(userId: string, partialPath: string, recursive = false) {
+  async getAssetsByOriginalPath(userId: string, partialPath: string, recursive = false, limit?: number) {
     const directory = trim(partialPath, '/');
     const prefix = escapeLikePattern(directory ? `/${directory}/` : '/');
 
@@ -66,6 +66,7 @@ export class ViewRepository {
           ),
       )
       .$if(recursive, (qb) => qb.orderBy('asset.originalPath', 'asc'))
+      .$if(limit !== undefined, (qb) => qb.limit(limit!))
       .execute();
   }
 }

@@ -20,12 +20,20 @@ export const load = (async ({ url, fetch }) => {
   }
 
   // flat view: also show assets of all subfolders (not cached, so it is always fresh after deletes)
-  const flat = url.searchParams.get('flat') === '1' && !!tree.path;
+  // the server refuses folders with too many assets (FOLDER_FLAT_MAX_ASSETS); fall back to the normal view then
+  let flat = url.searchParams.get('flat') === '1' && !!tree.path;
+  let flatRefused = false;
   let pathAssets: AssetResponseDto[] | null = null;
   if (flat) {
     const response = await fetch(`/api/view/folder?path=${encodeURIComponent(tree.path)}&recursive=true`);
-    pathAssets = response.ok ? await response.json() : null;
-  } else if (tree.hasAssets) {
+    if (response.ok) {
+      pathAssets = await response.json();
+    } else {
+      flat = false;
+      flatRefused = true;
+    }
+  }
+  if (!flat && tree.hasAssets) {
     pathAssets = await queryClient.query(getAssetsByOriginalPathQuery(tree.path));
   }
 
@@ -33,6 +41,7 @@ export const load = (async ({ url, fetch }) => {
     tree,
     pathAssets,
     flat,
+    flatRefused,
     meta: {
       title: $t('folders'),
     },

@@ -1180,6 +1180,7 @@
   "folder": "資料夾",
   "folder_include_subfolders": "包含子資料夾",
   "folder_include_subfolders_description": "把所有子資料夾裡的照片和影片平鋪顯示，方便批次選擇",
+  "folder_include_subfolders_too_many": "數量超過 2000 個，不能平鋪，請進入子資料夾",
   "folder_not_found": "找不到資料夾",
   "folders": "資料夾",
   "folders_feature_description": "透過資料夾檢視瀏覽檔案系統中的相片與影片",
