@@ -1178,6 +1178,8 @@
   "fix_incorrect_match": "修復不相符的",
   "focal_length": "焦距",
   "folder": "資料夾",
+  "folder_group_by_month": "按月分組",
+  "folder_group_by_month_description": "把日期資料夾（2026-12-28）按月歸到一起，不移動檔案",
   "folder_include_subfolders": "包含子資料夾",
   "folder_include_subfolders_description": "把所有子資料夾裡的照片和影片平鋪顯示，方便批次選擇",
   "folder_include_subfolders_too_many": "數量超過 2000 個，不能平鋪，請進入子資料夾",

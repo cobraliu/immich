@@ -62,9 +62,16 @@ export class ViewRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
-  async getAssetsByOriginalPath(userId: string, partialPath: string, recursive = false, limit?: number) {
+  async getAssetsByOriginalPath(
+    userId: string,
+    partialPath: string,
+    recursive = false,
+    limit?: number,
+    partial = false,
+  ) {
     const directory = trim(partialPath, '/');
-    const prefix = escapeLikePattern(directory ? `/${directory}/` : '/');
+    // partial (recursive only): match folders whose name starts with the last segment, e.g. ".../2026/2026-12-"
+    const prefix = escapeLikePattern(directory ? (partial && recursive ? `/${directory}` : `/${directory}/`) : '/');
 
     return this.db
       .selectFrom('asset')

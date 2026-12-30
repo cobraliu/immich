@@ -1191,6 +1191,8 @@
   "fix_incorrect_match": "修复错误的匹配",
   "focal_length": "焦距",
   "folder": "文件夹",
+  "folder_group_by_month": "按月分组",
+  "folder_group_by_month_description": "把日期文件夹（2026-12-28）按月归到一起，不移动文件",
   "folder_include_subfolders": "包含子文件夹",
   "folder_include_subfolders_description": "把所有子文件夹里的照片和视频平铺显示，方便批量选择",
   "folder_include_subfolders_too_many": "数量超过 2000 个，不能平铺，请进入子文件夹",

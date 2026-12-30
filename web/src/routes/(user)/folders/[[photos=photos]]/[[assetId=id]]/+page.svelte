@@ -17,7 +17,13 @@
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createPreloadedQuery, createQuery, queryClient } from '#lib/queries/client.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
-  import { getFolderStatsQuery, getFolderTreeQuery, sumFolderStats } from '#lib/queries/view.query.ts';
+  import {
+    FOLDER_MONTH_GROUP_KEY,
+    getFolderStatsQuery,
+    getFolderTreeQuery,
+    sumFolderStats,
+    toMonthPath,
+  } from '#lib/queries/view.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { isAssetViewerRoute } from '#lib/utils/navigation.ts';
@@ -35,15 +41,21 @@
 
   let { data }: Props = $props();
 
-  const query = createPreloadedQuery(getFolderTreeQuery);
+  const query = createPreloadedQuery(() => getFolderTreeQuery(data.monthGroup));
   const root = $derived(query.data);
 
   const statsQuery = createQuery(getFolderStatsQuery);
+  // stats are keyed by real folder; re-key them by (virtual) tree path when months are shown
+  const stats = $derived(
+    statsQuery.data && data.monthGroup
+      ? new Map([...statsQuery.data].map(([path, count]) => [toMonthPath(path), count]))
+      : statsQuery.data,
+  );
   const formatStats = (path: string) => {
-    if (!statsQuery.data) {
+    if (!stats) {
       return undefined;
     }
-    const { images, videos } = sumFolderStats(statsQuery.data, path);
+    const { images, videos } = sumFolderStats(stats, path);
     return $t('folder_stats', { values: { images: images.toLocaleString(), videos: videos.toLocaleString() } });
   };
   const currentStats = $derived(formatStats(data.tree.path));
@@ -57,6 +69,16 @@
 
   const setFlat = (flat: boolean) =>
     goto(Route.folders({ path: data.tree.path || undefined, flat: flat ? '1' : undefined }), { keepFocus: true });
+
+  // switch the virtual month level, staying in the same folder
+  const setMonthGroup = async (monthGroup: boolean) => {
+    localStorage.setItem(FOLDER_MONTH_GROUP_KEY, monthGroup ? '1' : '0');
+    const path = monthGroup ? toMonthPath(data.realPath) : data.realPath;
+    await goto(Route.folders({ path: path || undefined, flat: data.flat ? '1' : undefined }), {
+      keepFocus: true,
+      invalidateAll: true,
+    });
+  };
 
   const getChildLink = (folderName: string) => getLinkForPath(joinPaths(data.tree.path, folderName));
 
@@ -81,7 +103,7 @@
   const triggerAssetUpdate = async () => {
     assetMultiSelectManager.clear();
     if (data.tree.path) {
-      await queryClient.invalidateQueries({ queryKey: QueryKeys.folderAssets({ path: data.tree.path }) });
+      await queryClient.invalidateQueries({ queryKey: QueryKeys.folderAssets({ path: data.realPath }) });
     }
     await queryClient.invalidateQueries({ queryKey: QueryKeys.folderStats() });
     await refreshAll();
@@ -127,6 +149,10 @@
 
   <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath}>
     {#snippet trailing()}
+      <label class="flex items-center gap-2 text-sm whitespace-nowrap" title={$t('folder_group_by_month_description')}>
+        <span>{$t('folder_group_by_month')}</span>
+        <Switch bind:checked={() => data.monthGroup, (checked) => void setMonthGroup(checked)} />
+      </label>
       {#if data.tree.path}
         <label class="flex items-center gap-2 text-sm whitespace-nowrap" title={$t('folder_include_subfolders_description')}>
           <span>{$t('folder_include_subfolders')}{data.flat && data.pathAssets ? ` (${data.pathAssets.length})` : ''}</span>

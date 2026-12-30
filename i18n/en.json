@@ -1215,6 +1215,8 @@
   "fix_incorrect_match": "Fix incorrect match",
   "focal_length": "Focal Length",
   "folder": "Folder",
+  "folder_group_by_month": "Months",
+  "folder_group_by_month_description": "Group date folders (2026-12-28) by month",
   "folder_include_subfolders": "Include subfolders",
   "folder_include_subfolders_description": "Also show photos and videos from all subfolders, for bulk selection",
   "folder_include_subfolders_too_many": "Too many items (over 2000), open a subfolder instead",

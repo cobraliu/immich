@@ -45,7 +45,8 @@ export class ViewController {
     @Auth() auth: AuthDto,
     @Query('path') path: string,
     @Query('recursive') recursive?: string,
+    @Query('partial') partial?: string,
   ): Promise<AssetResponseDto[]> {
-    return this.service.getAssetsByOriginalPath(auth, path, recursive === 'true');
+    return this.service.getAssetsByOriginalPath(auth, path, recursive === 'true', partial === 'true');
   }
 }

@@ -16,9 +16,14 @@ export class ViewService extends BaseService {
     return this.viewRepository.getFolderStats(auth.user.id);
   }
 
-  async getAssetsByOriginalPath(auth: AuthDto, path: string, recursive = false): Promise<AssetResponseDto[]> {
+  async getAssetsByOriginalPath(
+    auth: AuthDto,
+    path: string,
+    recursive = false,
+    partial = false,
+  ): Promise<AssetResponseDto[]> {
     const limit = recursive ? FOLDER_FLAT_MAX_ASSETS + 1 : undefined;
-    const assets = await this.viewRepository.getAssetsByOriginalPath(auth.user.id, path, recursive, limit);
+    const assets = await this.viewRepository.getAssetsByOriginalPath(auth.user.id, path, recursive, limit, partial);
     if (recursive && assets.length > FOLDER_FLAT_MAX_ASSETS) {
       throw new BadRequestException(`Folder has more than ${FOLDER_FLAT_MAX_ASSETS} assets including subfolders`);
     }
